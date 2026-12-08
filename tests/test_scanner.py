@@ -169,6 +169,9 @@ class TestReport(unittest.TestCase):
         self.assertEqual(data["summary"]["confirmed"], 1)
         self.assertEqual(data["findings"][0]["rule_id"], "SEC001")
         self.assertNotIn("sk-live-abcdef123456", md)
+        self.assertNotIn("sk-live-abcdef123456", json.dumps(data))
+        self.assertIn("[REDACTED", md)
+
     def test_cli_min_severity_cannot_bypass_fail_on(self):
         import tempfile
         from nox_shield.cli import main
@@ -194,9 +197,6 @@ class TestReport(unittest.TestCase):
             result = main(["scan", str(source), "--format", "md", "--output", tmp])
             self.assertEqual(result, 2)
             self.assertEqual(target.read_text(encoding="utf-8"), "do not overwrite")
-
-        self.assertNotIn("sk-live-abcdef123456", json.dumps(data))
-        self.assertIn("[REDACTED", md)
 
 
 if __name__ == "__main__":
