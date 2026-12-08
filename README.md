@@ -99,7 +99,7 @@ A scanner that cries wolf is worse than no scanner. The validator re-reads each 
 
 - a secret that is obviously a placeholder (`your-api-key-here`)
 - MD5 explicitly called with `usedforsecurity=False`
-- `random` findings located in a test/example fixture (production code remains in scope)
+- `random` findings located in a test fixture (example/demo code remains in scope)
 - plain HTTP only when the parsed host is exactly `localhost`, `127.0.0.1` or `::1`
 
 The validator does **not** trust `# nosec` or `# noqa` comments, does not suppress hardcoded debug flags based on nearby comments, and does not treat the word `example` elsewhere on a line as proof that a secret is fake.
