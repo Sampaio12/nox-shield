@@ -93,7 +93,7 @@ Um scanner que grita “lobo” toda hora é pior que nenhum scanner. O validado
 
 - um segredo que é claramente um placeholder (`your-api-key-here`)
 - MD5 explicitamente chamado com `usedforsecurity=False`
-- achados de `random` dentro de arquivos de teste/exemplo (código de produção continua em análise)
+- achados de `random` dentro de arquivos de teste (código de exemplo/demo e produção continua em análise)
 - HTTP simples somente quando o host analisado é exatamente `localhost`, `127.0.0.1` ou `::1`
 
 O validador **não confia** em comentários `# nosec` ou `# noqa`, não suprime debug hardcoded por causa de comentários próximos e não considera a palavra `example` em qualquer ponto da linha como prova de que um segredo é falso.
