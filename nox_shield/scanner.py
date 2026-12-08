@@ -6,11 +6,17 @@ severity, a plain-language description and a fix suggestion.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 SEVERITIES = ("critical", "high", "medium", "low")
+MAX_SOURCE_CHARS = 10 * 1024 * 1024
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_FILES = 10_000
+SKIP_DIRS = {".venv", "venv", "__pycache__", ".git", "node_modules"}
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,10 @@ def _is_comment_only(line: str) -> bool:
 
 
 def scan_text(source: str, filename: str = "<string>") -> list[Finding]:
+    if not isinstance(source, str):
+        raise TypeError("source must be a string")
+    if len(source) > MAX_SOURCE_CHARS:
+        raise ValueError(f"source exceeds {MAX_SOURCE_CHARS} characters")
     findings: list[Finding] = []
     for lineno, line in enumerate(source.splitlines(), start=1):
         if _is_comment_only(line):
@@ -158,22 +168,54 @@ def scan_text(source: str, filename: str = "<string>") -> list[Finding]:
 
 def scan_file(path: str | Path) -> list[Finding]:
     p = Path(path)
+    if p.is_symlink():
+        raise ValueError(f"Refusing to follow symlink source: {p}")
+    if not p.is_file():
+        raise FileNotFoundError(f"Not a regular Python source file: {p}")
+    size = p.stat().st_size
+    if size > MAX_FILE_BYTES:
+        raise ValueError(f"Source file exceeds {MAX_FILE_BYTES} bytes: {p}")
     try:
-        source = p.read_text(encoding="utf-8", errors="ignore")
+        source = p.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
-        raise FileNotFoundError(f"Cannot read {p}: {exc}") from exc
+        raise OSError(f"Cannot read {p}: {exc}") from exc
     return scan_text(source, filename=str(p))
 
 
 def scan_path(path: str | Path) -> list[Finding]:
     p = Path(path)
-    files = [p] if p.is_file() else sorted(p.rglob("*.py")) if p.is_dir() else []
-    if not files:
-        raise FileNotFoundError(f"No Python file found at {p}")
+    if p.is_symlink():
+        raise ValueError(f"Refusing to scan a symlink target: {p}")
+    if p.is_file():
+        return scan_file(p)
+    if not p.is_dir():
+        raise FileNotFoundError(f"No file or directory found at {p}")
+
     findings: list[Finding] = []
-    for f in files:
-        # Skip vendored / virtualenv trees.
-        if any(part in {".venv", "venv", "__pycache__", ".git", "node_modules"} for part in f.parts):
-            continue
-        findings.extend(scan_file(f))
+    file_count = 0
+    total_bytes = 0
+    for root, dirs, filenames in os.walk(p, followlinks=False):
+        root_path = Path(root)
+        dirs[:] = [
+            name for name in dirs
+            if name not in SKIP_DIRS and not (root_path / name).is_symlink()
+        ]
+        for name in sorted(filenames):
+            if not name.endswith(".py"):
+                continue
+            candidate = root_path / name
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            file_count += 1
+            if file_count > MAX_FILES:
+                raise ValueError(f"Project exceeds {MAX_FILES} Python files.")
+            size = candidate.stat().st_size
+            if size > MAX_FILE_BYTES:
+                raise ValueError(f"Source file exceeds {MAX_FILE_BYTES} bytes: {candidate}")
+            total_bytes += size
+            if total_bytes > MAX_TOTAL_BYTES:
+                raise ValueError(f"Project source exceeds {MAX_TOTAL_BYTES} bytes.")
+            findings.extend(scan_file(candidate))
+    if file_count == 0:
+        raise FileNotFoundError(f"No Python file found at {p}")
     return findings
