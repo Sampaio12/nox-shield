@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nox-shield"
+version = "0.1.0"
+description = "Local, offline, defensive security audit for Python code — no cloud, no API key, human-approved fixes"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Marcelo Sampaio" }]
+requires-python = ">=3.9"
+keywords = ["security", "audit", "sast", "offline", "local-first", "defensive-security"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.scripts]
+nox-shield = "nox_shield.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Sampaio12/nox-shield"
+Repository = "https://github.com/Sampaio12/nox-shield"
+
+[tool.setuptools.packages.find]
+include = ["nox_shield*"]
