@@ -18,7 +18,7 @@ A IA escreve muito código hoje — e muito dele chega com as mesmas vulnerabili
 | Agentes locais de segurança com IA | Rodam um modelo no seu PC | Análise profunda, mas precisa de GPU / download grande e é lento num notebook comum |
 | Scanners SAST clássicos | Motores de regras grandes, muitas vezes pagos | Completos, mas pesados de instalar e barulhentos sem ajuste |
 
-O `nox-shield` é o meio-termo leve e honesto: pega as vulnerabilidades que de fato aparecem em código gerado por IA e em código de quem está começando, em milissegundos, sem nenhuma configuração — e diz *por que* descartou um achado, para você confiar nos que sobraram.
+O `nox-shield` é um scanner heurístico leve com 18 regras regex inspecionáveis. Ele encontra padrões de risco comuns, mas **não é um SAST completo**: pode deixar passar vulnerabilidades e também gerar falsos positivos. Um resultado limpo não prova que o código é seguro; achados importantes sempre exigem revisão humana.
 
 Nenhum número de estrelas ou benchmark é afirmado aqui — rode no seu próprio código e julgue pelos resultados.
 
@@ -92,17 +92,20 @@ O relatório em Markdown traz, para cada achado, *por que importa* e *como corri
 Um scanner que grita “lobo” toda hora é pior que nenhum scanner. O validador relê cada achado no contexto e descarta — com motivo — quando claramente não é um risco real, por exemplo:
 
 - um segredo que é claramente um placeholder (`your-api-key-here`)
-- MD5 usado como checksum (`usedforsecurity=False` / `# checksum`)
-- `random` usado num teste, exemplo ou jogo, não para gerar token
-- `debug=True` lido do ambiente, não fixo no código
-- HTTP simples só contra `localhost`
-- uma linha marcada explicitamente com `# nosec` pelo desenvolvedor
+- MD5 explicitamente chamado com `usedforsecurity=False`
+- achados de `random` dentro de arquivos de teste/exemplo (código de produção continua em análise)
+- HTTP simples somente quando o host analisado é exatamente `localhost`, `127.0.0.1` ou `::1`
+
+O validador **não confia** em comentários `# nosec` ou `# noqa`, não suprime debug hardcoded por causa de comentários próximos e não considera a palavra `example` em qualquer ponto da linha como prova de que um segredo é falso.
 
 Os achados descartados continuam listados no relatório, para um humano conferir. O validador nunca apaga código.
 
 ## Segurança e privacidade
 
 - **100% local e offline.** O scanner lê arquivos na sua máquina e escreve um relatório. Não faz nenhuma requisição de rede, não precisa de API key e não envia nada para lugar nenhum.
+- Rejeita arquivos-fonte que sejam links simbólicos, limita cada arquivo a 10 MiB e cada projeto a 10.000 arquivos Python / 100 MiB, ignorando ambientes virtuais, VCS e dependências.
+- Relatórios Markdown/JSON ocultam linhas associadas a possíveis segredos, senhas, chaves AWS, logs sensíveis e URLs com credenciais. Os arquivos são gravados atomicamente e destinos que sejam links simbólicos são rejeitados.
+- `--min-severity` filtra apenas a exibição/relatório; não esconde achados da verificação independente `--fail-on` do CI.
 - **Sem telemetria, sem rastreamento, sem cookies** — não há servidor nenhum.
 - **Só defensivo.** A ferramenta encontra vulnerabilidades para um humano corrigir. Não contém código de exploit e não deve ser usada contra sistemas que você não possui ou não tem autorização explícita para testar.
 - **Sem segredo real neste repositório.** Os exemplos usam só placeholders falsos. Se algum dia encontrar uma credencial real num commit, revogue-a imediatamente.
