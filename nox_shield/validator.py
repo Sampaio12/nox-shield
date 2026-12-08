@@ -26,7 +26,7 @@ def _is_placeholder(value_line: str) -> bool:
     value = _assigned_string_value(value_line)
     if value is None:
         return False
-    return value in _PLACEHOLDERS or value.startswith(("your-", "replace-", "replace_"))
+    return value in _PLACEHOLDERS or value.startswith(("your-", "your_", "replace-", "replace_"))
 
 
 def _is_localhost_http_only(code: str) -> bool:
@@ -47,7 +47,7 @@ def _is_localhost_http_only(code: str) -> bool:
 def _is_test_or_example_file(filename: str) -> bool:
     path = Path(filename)
     parts = {part.lower() for part in path.parts}
-    return bool(parts & {"test", "tests", "example", "examples", "demo", "demos"}) or path.name.lower().startswith("test_")
+    return bool(parts & {"test", "tests"}) or path.name.lower().startswith("test_")
 
 
 def validate(findings: list[Finding]) -> tuple[list[Finding], list[Finding]]:
