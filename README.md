@@ -23,7 +23,7 @@ AI writes a lot of code now — and a lot of it ships with the same classic vuln
 | Local AI security agents | Run a model locally | Deep analysis, but needs a GPU / large download and is slow on a normal laptop |
 | Classic SAST scanners | Large rule engines, often commercial | Thorough, but heavy to install and noisy without tuning |
 
-`nox-shield` is the lightweight, honest middle ground: it catches the vulnerabilities that actually appear in AI-generated and junior code, in milliseconds, with zero setup — and it tells you *why* it discarded a finding, so you can trust the ones that remain.
+`nox-shield` is a lightweight heuristic scanner with 18 inspectable regex rules. It can identify common risky patterns quickly, but it is **not a complete SAST engine**: it can miss vulnerabilities and produce false positives. A clean result is not proof that code is secure; every important finding still needs human review.
 
 No star counts or benchmarks are claimed here — run it on your own code and judge it by its results.
 
@@ -98,17 +98,20 @@ The Markdown report adds, for every finding, *why it matters* and *how to fix it
 A scanner that cries wolf is worse than no scanner. The validator re-reads each finding in context and discards it — with a reason — when it is clearly not a real risk, for example:
 
 - a secret that is obviously a placeholder (`your-api-key-here`)
-- MD5 used as a checksum (`usedforsecurity=False` / `# checksum`)
-- `random` used in a test, example or game, not for a token
-- `debug=True` read from the environment, not hardcoded on
-- plain HTTP against `localhost` only
-- a line explicitly marked `# nosec` by the developer
+- MD5 explicitly called with `usedforsecurity=False`
+- `random` findings located in a test fixture (example/demo code remains in scope)
+- plain HTTP only when the parsed host is exactly `localhost`, `127.0.0.1` or `::1`
+
+The validator does **not** trust `# nosec` or `# noqa` comments, does not suppress hardcoded debug flags based on nearby comments, and does not treat the word `example` elsewhere on a line as proof that a secret is fake.
 
 Discarded findings are still listed in the report, so a human can double-check them. The validator never deletes code.
 
 ## Security & privacy
 
 - **100% local and offline.** The scanner reads files on your machine and writes a report. It makes no network request, needs no API key and sends nothing anywhere.
+- Source scanning rejects symlinked source files, caps each file at 10 MiB, caps a project at 10,000 Python files / 100 MiB, and skips virtualenv, VCS and dependency directories.
+- Markdown/JSON reports redact source lines associated with likely secrets, passwords, AWS keys, sensitive logging and credential-bearing URLs. Report files are written atomically and symlink destinations are rejected.
+- `--min-severity` filters what is displayed/reported; it cannot hide a finding from the independent `--fail-on` CI gate.
 - **No telemetry, no tracking, no cookies** — there is no server side at all.
 - **Defensive only.** This tool finds vulnerabilities so a human can fix them. It contains no exploit code and must not be used against systems you do not own or do not have explicit authorisation to test.
 - **No real secrets in this repo.** The examples use fake placeholders only. If you ever find a real credential in a commit, revoke it immediately.

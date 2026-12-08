@@ -7,6 +7,13 @@ from datetime import datetime, timezone
 from .scanner import Finding
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+SENSITIVE_RULES = {"SEC001", "SEC002", "SEC014", "SEC017", "SEC018"}
+
+
+def _safe_code(finding: Finding) -> str:
+    if finding.rule_id in SENSITIVE_RULES:
+        return "[REDACTED: potentially sensitive source line; inspect the local file]"
+    return finding.code
 
 
 def _summary(findings: list[Finding]) -> dict:
@@ -27,7 +34,7 @@ def to_json(findings: list[Finding], target: str) -> str:
         "summary": _summary(findings),
         "findings": [
             {"rule_id": f.rule_id, "severity": f.severity, "title": f.title,
-             "file": f.file, "line": f.line, "code": f.code,
+             "file": f.file, "line": f.line, "code": _safe_code(f),
              "description": f.description, "fix": f.fix,
              "status": f.status, "discard_reason": f.discard_reason}
             for f in sorted(findings, key=lambda x: (SEVERITY_ORDER[x.severity], x.file, x.line))
@@ -56,7 +63,7 @@ def to_markdown(findings: list[Finding], target: str) -> str:
         lines += [
             f"### {f.rule_id} — {f.title} `[{f.severity}]`", "",
             f"- **File:** `{f.file}:{f.line}`",
-            f"- **Code:** `{f.code}`",
+            f"- **Code:** `{_safe_code(f)}`",
             f"- **Why it matters:** {f.description}",
             f"- **Fix:** {f.fix}", "",
         ]
